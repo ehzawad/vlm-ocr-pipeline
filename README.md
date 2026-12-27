@@ -47,7 +47,7 @@ Running the same command again skips the pages that are already done.
 | `--base-only` | off | skip the adapter pass. Saves time when nothing is in Bengali |
 | `--parallel` | 4 | pages read at the same time |
 | `--threads` | physical cores | CPU threads |
-| `--dpi` | 200 | resolution for PDF pages |
+| `--dpi` | 200 | resolution for PDF pages. 144 is faster and slightly less accurate |
 | `--max-tokens` | 8192 | longest output per page |
 
 ## Speed
@@ -56,37 +56,42 @@ Measured on a 12-core Intel Xeon Silver 4214R from 2020, with 12 threads:
 
 | | |
 |---|---|
-| 8 full Bengali pages, 4 at a time | 46 s per page, 3.3 GB RAM |
-| Reading one A4 page image at 200 dpi | 22 s |
-| Reading one page image of about 1000 × 1600 px | 6 s |
-| Writing the text, one page at a time | 32 to 38 tokens/s (a full Bengali page is about 2,400 tokens) |
+| 8 full Bengali page images, 4 at a time | 46 s per page |
+| 4-page PDF at the default 200 dpi | 51 s per page |
+| The same PDF with `--dpi 144` | 35 s per page |
+| One page on its own, before the text starts | 22 s for A4 at 200 dpi, 6 s for about 1000 × 1600 px |
+| One page on its own, writing the text | 32 to 38 tokens/s (a full Bengali page is about 2,400 tokens) |
 
-Pages that go to the base model take two passes, so about twice as long.
+Memory use is 3.3 GB with 4 pages at a time and 1.4 GB with `--parallel 1`.
+
+Pages that go to the base model are read twice, so they take about twice as long.
 
 ## Accuracy
 
-Text similarity (1-NED, higher is better) on 8 pages of
-[NayanaOCRBench](https://huggingface.co/datasets/Cognitive-Lab/NayanaOCRBench_Natural) Bengali:
+Text similarity to the human reference (1-NED, higher is better) on
+[NayanaOCRBench](https://huggingface.co/datasets/Cognitive-Lab/NayanaOCRBench_Natural) Bengali pages:
 
-| | against the human reference |
-|---|---|
-| adapter on a GPU, full precision (published outputs) | 0.474 |
-| adapter in this pipeline, 4-bit on a CPU | 0.472 |
-| base model on a GPU (published outputs) | 0.501 |
+| | 7 pages | all 8 pages |
+|---|---|---|
+| Adapter on a GPU, full precision (published outputs) | 0.855 | 0.474 |
+| Adapter in this pipeline, 4-bit on a CPU | 0.849 | 0.472 |
+| Base model on a GPU (published outputs) | 0.859 | 0.501 |
 
-Eight pages only show that the CPU version keeps up with the GPU version. They are too few to compare the adapter with the base model:
-on all 467 pages the [model card](https://huggingface.co/ehzawad/granite-docling-v2-500m-bn) reports 0.726 for the adapter and 0.704 for
-the base model.
+The eighth page is long and every version fails on it (below 0.1), so it drags the total down. Eight pages show that the CPU version keeps up
+with the GPU version, but are too few to compare the adapter with the base model: on all 467 pages the
+[model card](https://huggingface.co/ehzawad/granite-docling-v2-500m-bn) reports 0.726 for the adapter and 0.704 for the base model.
 
 ## Limits
 
-- **One level of detail.** The model can read a tile of the page as 64 or 256 tokens. The original GPU code picks one per page; the
-  llama.cpp version used here always uses 64.
+- **One level of detail.** The model cuts a page into tiles of 512 pixels and can describe each one with 64 or 256 tokens. The original
+  GPU code picks one of the two per page. The llama.cpp version used here always uses 64.
 - **Unreleased llama.cpp code.** Support for this model is an open pull request
   ([#33607](https://github.com/ggml-org/llama.cpp/pull/33607)). `setup.sh` pins one commit of it, and the vision file only works with that
   version.
 - **No UTF-8 guard.** The original code blocks invalid Bengali byte sequences while generating. llama.cpp does not, though none showed up
   in the test pages.
+- **Small photos.** Dense printed forms photographed at 576 × 1280 pixels came out with many wrong names, numbers and table rows. Use the
+  original camera files or scans.
 - **Handwriting** is weak, as the model card says.
 
 ## Licenses
