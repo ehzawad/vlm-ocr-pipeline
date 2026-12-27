@@ -96,6 +96,8 @@ with the GPU version, but are too few to compare the adapter with the base model
 
 ## Licenses
 
+The code in this repository is under the [MIT license](LICENSE). That does not cover the models, which `setup.sh` downloads separately.
+
 The adapter is for research and non-commercial use only, under its
 [own license](https://huggingface.co/ehzawad/granite-docling-v2-500m-bn/blob/main/LICENSE). The base model and the
 [GGUF files](https://huggingface.co/MohammadAminDHM/granite-docling-v2-500m-llama.cpp) are under Apache 2.0. No model files are included
